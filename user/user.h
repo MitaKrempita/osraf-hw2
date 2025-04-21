@@ -28,6 +28,12 @@ int getpid(void);
 char* sbrk(int);
 int sleep(int);
 int uptime(void);
+int setecho(int); //ako 1 sve norm, ako 0 svi karakter su * osim \n
+int getecho(void);
+int setkey(int);      //kljuc za encr/decr
+int getkey(void);
+int encr(int);         //-1 nema kljuca, -2 T_DEV, -3 vec encr, 0 poziv se zavrsio
+int decr(int);         //-1 nema kljuca, -2 T_DEV, -3 nije encr, 0 poziv se zavrsio
 
 // ulib.c
 int stat(const char*, struct stat*);

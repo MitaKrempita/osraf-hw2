@@ -2,7 +2,6 @@
 #include "x86.h"
 #include "defs.h"
 #include "kbd.h"
-
 int
 kbdgetc(void)
 {
@@ -42,7 +41,6 @@ kbdgetc(void)
 	}
 	return c;
 }
-
 void
 kbdintr(void)
 {

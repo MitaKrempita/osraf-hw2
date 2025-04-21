@@ -48,6 +48,186 @@ fdalloc(struct file *f)
 	}
 	return -1;
 }
+extern void zvezda();
+int echo_stanje= 1;
+int sys_setecho(void) {
+    int do_echo;
+    if (argint(0, &do_echo) < 0) {
+        return -1; 
+    }
+	echo_stanje=do_echo;
+	if(do_echo==0)
+	zvezda();
+    return 0;
+}
+int sys_getecho(void)
+{
+	return echo_stanje;
+}
+int globalni_kljuc = -1;
+int sys_setkey(void) {
+    int key;
+    if (argint(0, &key) < 0) {
+        return -1;
+    }
+	globalni_kljuc = key;
+    return 0;
+}
+int sys_getkey(void)
+{
+	return globalni_kljuc;
+}
+/*
+int sys_encr(void) {
+    int fd;
+    if (argint(0, &fd) < 0) {
+        return -4;  // Error: invalid file descriptor
+    }
+    e9printf("Uso odje");
+    struct inode *ip;
+    struct file *f;
+    f = myproc()->ofile[fd];
+    if (f == 0) {
+        return -4;
+    }
+
+    if (globalni_kljuc < 0) {
+        return -1;
+    }
+    ip = f->ip;
+    if (ip->type == T_DEV) {
+        return -2;
+    }
+
+    if (ip->enkripcija > 0) {
+        return -3;}
+    ip->enkripcija = 1;  // Mark as encrypted
+
+    int kolicina = ip->size;
+    int blok_blok_levelup = (kolicina + BSIZE - 1) / BSIZE;
+	for (int i = 0; i < blok_blok_levelup; i++) {
+		begin_op();
+		iupdate(ip);
+		char blok_data[BSIZE];
+		fileread(f, blok_data, BSIZE);
+		e9printf("%d \n",i);
+		for (int j = 0; j < BSIZE; j++) {
+			blok_data[j] =(char) (blok_data[j] + globalni_kljuc)%256;
+		}
+		f->off-=512;
+		f->writable=1;
+		filewrite(f,blok_data,BSIZE);
+		ilock(ip);
+		end_op();
+	}
+
+   
+    return 0;
+}*/
+
+int sys_encr(void) {
+    int fd;
+    if (argint(0, &fd) < 0) {
+        return -4;
+    }
+
+    struct inode *ip;
+    struct file *f;
+    f = myproc()->ofile[fd];
+    if (f == 0) return -4;
+    if (globalni_kljuc < 0) return -1;
+    ip = f->ip;
+    if (ip->type == T_DEV) return -2;
+	if (ip->type == T_DIR) return -5;
+    if (ip->major > 0) return -3;
+
+    begin_op();
+    ip->major = 1; 
+    iupdate(ip);
+    end_op();
+
+    int kolicina = ip->size;
+    int ostalo = kolicina;
+    while (ostalo > 0) {
+        begin_op();
+        char blok_data[BSIZE];
+        int koliko = ostalo < BSIZE ? ostalo : BSIZE;
+
+        int procitano = fileread(f, blok_data, koliko);
+        if (procitano <= 0) {
+            end_op();
+            break;
+        }
+        for (int j = 0; j < procitano; j++) {
+            blok_data[j] = (char)((blok_data[j] + globalni_kljuc) % 256);
+        }
+        f->off -= procitano; 
+        if (f->writable != 1)
+            f->writable = 1;
+
+        int upisano = filewrite(f, blok_data, procitano);
+        end_op();
+
+        if (upisano != procitano) break;
+        ostalo -= procitano;
+    }
+
+    return 0;
+}
+
+
+
+int sys_decr(void) {
+    int fd;
+    if (argint(0, &fd) < 0) {
+        return -4;
+    }
+    if (globalni_kljuc < 0)
+        return -1;
+    struct inode *ip;
+    struct file *f;
+    f = myproc()->ofile[fd];
+    if (f == 0)
+        return -4;
+    ip = f->ip;
+    if (ip->type == T_DEV)
+        return -2;
+	if (ip->type == T_DIR)
+		return -5;
+    if (ip->major <= 0)
+        return -3; 
+    begin_op();
+    ip->major = 0;  
+    iupdate(ip);
+    end_op();
+    int kolicina = ip->size;
+    int ostalo = kolicina;
+    while (ostalo > 0) {
+        begin_op();
+        char blok_data[BSIZE];
+		int koliko;
+		if (ostalo < BSIZE)
+			koliko = ostalo;
+		else koliko = BSIZE;		
+        int procitano = fileread(f, blok_data, koliko);
+        if (procitano <= 0) {
+            end_op();
+            break;
+        }
+        for (int j = 0; j < procitano; j++) {
+            blok_data[j] = (char)((blok_data[j] - globalni_kljuc + 256) % 256);
+        }
+        f->off -= procitano;
+        if (f->writable != 1)
+            f->writable = 1;
+        int upisano = filewrite(f, blok_data, procitano);
+        end_op();
+        if (upisano != procitano)
+            break;
+        ostalo -= procitano;
+    }
+    return 0;
+}
 
 int
 sys_dup(void)
@@ -63,28 +243,55 @@ sys_dup(void)
 	return fd;
 }
 
-int
+int 
 sys_read(void)
 {
-	struct file *f;
-	int n;
-	char *p;
+    struct file *f;
+    int n;
+    char *p;
 
-	if(argfd(0, 0, &f) < 0 || argint(2, &n) < 0 || argptr(1, &p, n) < 0)
-		return -1;
-	return fileread(f, p, n);
+    if (argfd(0, 0, &f) < 0 || argint(2, &n) < 0 || argptr(1, &p, n) < 0)
+        return -1;
+    struct inode *ip = f->ip;
+	if (ip->type != FD_INODE) {
+       // e9printf("Terminal citas konju (read)\n");
+        return fileread(f, p, n);
+    }
+    if (globalni_kljuc ==-1)
+        return fileread(f, p, n);
+    else {
+       // e9printf("USO U ELSE READ\n");
+        int r = fileread(f, p, n);
+        if (r < 0) {
+            return r;
+        }
+        for (int i = 0; i < n; i++) {
+			p[i] = (unsigned char)((p[i] - globalni_kljuc + 256) % 256);
+        }
+        return r;
+    }
 }
 
-int
+
+int 
 sys_write(void)
 {
-	struct file *f;
-	int n;
-	char *p;
+    struct file *f;
+    int n;
+    char *p;
 
-	if(argfd(0, 0, &f) < 0 || argint(2, &n) < 0 || argptr(1, &p, n) < 0)
-		return -1;
-	return filewrite(f, p, n);
+    if (argfd(0, 0, &f) < 0 || argint(2, &n) < 0 || argptr(1, &p, n) < 0)
+        return -1;
+
+    struct inode *ip = f->ip;
+    if (ip->type == FD_INODE && ip->major == 1) {
+        char lokalni_buf[n];
+        for (int i = 0; i < n; i++) {
+            lokalni_buf[i] = (char)((p[i] + globalni_kljuc) % 256);
+        }
+        return filewrite(f, lokalni_buf, n);
+    }
+    return filewrite(f, p, n);
 }
 
 int

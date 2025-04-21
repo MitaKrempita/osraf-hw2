@@ -1,5 +1,5 @@
 // File system implementation.  Five layers:
-//   + Blocks: allocator for raw disk blocks.
+//   + : allocator for raw disk .
 //   + Log: crash recovery for multi-step updates.
 //   + Files: inode allocator, reading, writing, metadata.
 //   + Directories: inode with special contents (list of other inodes!)
@@ -227,6 +227,7 @@ iupdate(struct inode *ip)
 	dip->minor = ip->minor;
 	dip->nlink = ip->nlink;
 	dip->size = ip->size;
+	//dip->enkripcija = ip->enkripcija;
 	memmove(dip->addrs, ip->addrs, sizeof(ip->addrs));
 	log_write(bp);
 	brelse(bp);
@@ -300,6 +301,7 @@ ilock(struct inode *ip)
 		ip->minor = dip->minor;
 		ip->nlink = dip->nlink;
 		ip->size = dip->size;
+		//ip->enkripcija = dip->enkripcija;
 		memmove(ip->addrs, dip->addrs, sizeof(ip->addrs));
 		brelse(bp);
 		ip->valid = 1;
@@ -373,7 +375,7 @@ bmap(struct inode *ip, uint bn)
 
 	if(bn < NDIRECT){
 		if((addr = ip->addrs[bn]) == 0)
-			ip->addrs[bn] = addr = balloc(ip->dev);
+			ip->addrs[bn] = addr = balloc(ip->dev); 
 		return addr;
 	}
 	bn -= NDIRECT;
@@ -385,11 +387,35 @@ bmap(struct inode *ip, uint bn)
 		bp = bread(ip->dev, addr);
 		a = (uint*)bp->data;
 		if((addr = a[bn]) == 0){
-			a[bn] = addr = balloc(ip->dev);
+			a[bn] = addr = balloc(ip->dev); //datablock?
 			log_write(bp);
 		}
 		brelse(bp);
 		return addr;
+	}
+	bn -= NINDIRECT;
+
+  if(bn < DOUBINDIRECT){
+    if((addr = ip->addrs[NDIRECT + 1]) == 0)
+      ip->addrs[NDIRECT + 1] = addr = balloc(ip->dev);
+    bp = bread(ip->dev, addr);
+    a = (uint*)bp->data;
+    uint double_index = bn / NINDIRECT;
+    if((addr = a[double_index]) == 0){
+      a[double_index] = addr = balloc(ip->dev);
+      log_write(bp);
+    }
+    brelse(bp);
+    bp = bread(ip->dev, addr);
+    a = (uint*)bp->data;
+    uint pos = bn % NINDIRECT;
+    if ((addr = a[pos]) == 0) {
+      a[pos] = addr = balloc(ip->dev);
+      log_write(bp);
+    	}
+		brelse(bp);
+		return addr;
+		
 	}
 
 	panic("bmap: out of range");

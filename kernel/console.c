@@ -17,6 +17,7 @@
 static void consputc(int);
 
 static int panicked = 0;
+int flag =0;
 
 static struct {
 	struct spinlock lock;
@@ -113,12 +114,29 @@ consputc(int c)
 		for(;;)
 			;
 	}
-
 	if(c == BACKSPACE){
 		uartputc('\b'); uartputc(' '); uartputc('\b');
-	} else
-		uartputc(c);
+		cgaputc(c);
+	}
+	else if(flag == 1 && c == '\n')
+	{
+		flag =0;
+	}
+	else if((flag == 1 && (int)c == 36) || (flag == 1 && (int)c == 32) )
+	{
+		uartputc(0);
+		cgaputc(0);
+	}
+	else if(flag == 1)
+	{
+		uartputc('*');
+		cgaputc('*');
+	}
+	
+	else
+	{	uartputc(c);
 	cgaputc(c);
+	}
 }
 
 #define INPUT_BUF 128
@@ -226,6 +244,10 @@ consolewrite(struct inode *ip, char *buf, int n)
 	ilock(ip);
 
 	return n;
+}
+void zvezda(void)
+{
+	flag=1;
 }
 
 void

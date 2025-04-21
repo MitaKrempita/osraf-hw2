@@ -23,5 +23,11 @@
 #define SYS_link   19
 #define SYS_mkdir  20
 #define SYS_close  21
+#define SYS_setecho 22
+#define SYS_getecho 23
+#define SYS_setkey 24
+#define SYS_getkey 25
+#define SYS_encr   26
+#define SYS_decr   27
 
 #endif // KERNEL_SYSCALL_H
