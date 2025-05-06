@@ -32,7 +32,7 @@ void sve()
         int broj = open(path, 0);
         if (broj < 0)
             continue;
-            printf("Decrypted file: %s \n", path);
+           
         int rez = decr(broj);
         if (rez == -4)
             printf("Ne postojeci fajl\n");
@@ -41,7 +41,8 @@ void sve()
         else if (rez == -2)
             printf("Ne mogu T_DEV fajlovi\n");
         else if (rez == -3)
-            printf("Vec dekriptovan \n");
+        printf("Already encrypted file %s \n",de.name);
+        else printf("Decrypted file: %s \n", de.name);
     }
 
     close(fd);

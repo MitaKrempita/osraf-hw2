@@ -31,7 +31,7 @@ struct inode {
 	uint size;
 	uint addrs[NDIRECT+2];
 	
-	int enkripcija;
+	//int enkripcija;
 };
 
 // table mapping major device number to
